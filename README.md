@@ -11,16 +11,12 @@
 
 [Matthew Morrison](https://engineering.nd.edu/faculty/matthew-morrison/), Associate Teaching Professor, [Computer Science and Engineering](https://cse.nd.edu),  University of Notre Dame - [LinkedIn](https://www.linkedin.com/in/gregariousmatt/)
 
----
-
 ## Credits
 
 The simulator, DSKY and flight software transcriptions are the work of Ronald Burkey and the
 [Virtual AGC Project](https://github.com/virtualagc/virtualagc), whose software is under the GNU General Public License.
 This image is built from commit `3d82d6b`, with the changes in [docker/csf-hooks.py](docker/csf-hooks.py) and a different install folder.
 Tic-Tac-Toe is by Lena Ku and Neil Fraser and is in the public domain.
-
----
 
 ## Overview
 
