@@ -2,6 +2,25 @@
 # Downloads the course image and gives it its short name, csf-agc:latest.
 cd "$(dirname "$0")" && source ./csf-config.sh
 docker info >/dev/null 2>&1 || { echo "Docker is not running. Start Docker Desktop, then try again."; exit 1; }
-docker pull "$csf_registry:$csf_version" || { echo "The download failed. Check your network connection and try again."; exit 1; }
+if ! docker pull "$csf_registry:$csf_version"; then
+	# Ask once more, to find out why
+	reason=$(docker manifest inspect "$csf_registry:$csf_version" 2>&1)
+	echo
+	echo "The download failed."
+	case "$reason" in
+	*denied*|*unauthorized*)
+		echo "GitHub refused access. Either the package is still private, or this computer has an"
+		echo "old GitHub login saved. Run this command, then try again:  docker logout ghcr.io" ;;
+	*"manifest unknown"*|*"no such manifest"*|*"not found"*)
+		echo "$csf_registry:$csf_version has not been published yet." ;;
+	*architecture*)
+		echo "$reason" | grep -q "\"$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')\"" \
+			&& echo "The image is there, so try again. If it still fails, check your disk space and network." \
+			|| echo "The image was published without a version for this computer's processor ($(uname -m))." ;;
+	*)	echo "Check your network connection. Docker said: $reason" ;;
+	esac
+	echo "If it still fails, send everything above to your instructor."
+	exit 1
+fi
 docker tag "$csf_registry:$csf_version" "$csf_image:$csf_tag"
 echo "Done. Next: ./csf-run-docker --check"
