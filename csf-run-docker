@@ -16,8 +16,30 @@ if [ "$have" != "$want true $PWD/home" ]; then
 	# 127.0.0.1 keeps the DSKY page private to this computer.
 	docker run -d --init --name "$csf_container" --label "csf.home=$PWD/home" -p "127.0.0.1:$csf_port:6080" -e CSF_PORT="$csf_port" \
 		-v "$PWD/home:/home/csf/work" "$csf_image:$csf_tag" sleep infinity >/dev/null || exit 1
-	sleep 3
+	# Wait until the container has finished setting itself up (the DSKY page starts last)
+	ready=false
+	for i in $(seq 60); do
+		if docker exec "$csf_container" python3 -c 'import socket; socket.create_connection(("127.0.0.1", 6080), 1)' >/dev/null 2>&1; then ready=true; break; fi
+		sleep 1
+	done
+	$ready || { echo "The container did not start correctly. Send this to your instructor:"; docker logs "$csf_container" 2>&1 | tail -20; exit 1; }
 fi
+
+# VS Code installs its server in ~/.vscode-server. In a folder shared with a Mac it cannot
+# create its read-only connection file, so it never connects. This keeps the server in the
+# container's own /tmp on every computer, so Windows, Mac and Linux all work the same way.
+# It is the instructor's earlier fix (link ~/.vscode-server to /tmp), made automatic.
+docker exec "$csf_container" sh -c '
+	for v in vscode-server vscode-server-insiders; do
+		mkdir -p "/tmp/$v" && chown csf: "/tmp/$v"
+		[ -e "/home/csf/.$v" ] || { ln -s "/tmp/$v" "/home/csf/.$v" && chown -h csf: "/home/csf/.$v"; }
+	done'
+# Create a file exactly the way VS Code does, so a problem shows up here and not in VS Code
+docker exec -u csf "$csf_container" sh -c '
+	for v in vscode-server vscode-server-insiders; do
+		f="/home/csf/.$v/csf-ok"
+		[ "$(cat "$f" 2>/dev/null)" = ok ] || { (umask 377 && echo ok > "$f-$$") && mv -n "$f-$$" "$f" && [ "$(cat "$f")" = ok ]; } || exit 1
+	done' || { echo "VS Code will not be able to connect to this container. Send this message to your instructor."; exit 1; }
 # Put the examples in the student's home folder, unless they are already there
 docker exec -u csf "$csf_container" sh -c '[ -e /home/csf/work/examples ] || cp -r /opt/csf/examples /home/csf/work/examples'
 
