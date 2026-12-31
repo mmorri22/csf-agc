@@ -1,0 +1,27 @@
+#!/bin/bash
+# Checks that the AGC environment works on this computer.
+pass=0; fail=0
+t() { if eval "$2" >/tmp/csf-check.log 2>&1; then echo "PASS  $1"; pass=$((pass+1)); else echo "FAIL  $1"; tail -3 /tmp/csf-check.log | sed 's/^/      /'; fail=$((fail+1)); fi; }
+echo "University of Notre Dame Computing in Spaceflight - Apollo Guidance Computer Environment check"
+echo
+d=$(mktemp -d) || exit 1; cp -r /opt/csf/examples/. "$d"; cd "$d" || exit 1
+t "Shared work folder is writable"           'touch /home/csf/work/.csf-check && rm /home/csf/work/.csf-check'
+t "~/work is the shared folder"              '[ "$(realpath ~/work)" = /home/csf/work ] && [ "$(id -un)" = csf ]'
+t "Assembler builds hello.agc"               'agc build 01-hello/hello.agc'
+t "Assembler rejects a broken program"       'printf "\tSETLOC\t4000\n\tBOGUS\t1\n" > b.agc; ! agc build b.agc'
+t "Simulator shows 22692 on the DSKY"        'agc test 01-hello/test_hello.py 01-hello/hello.agc | grep "PASS  R1"'
+t "Test tool catches the hidden restarts"    'agc test 01-hello/test_hello.py 01-hello/hello.agc | grep "FAIL.*TCTrap"'
+t "Test tool finds the bug in average.agc"   'agc test 02-average/test_average.py 02-average/average.agc | tee o | grep "PASS  directed" && grep "FAIL  constrained" o'
+cat > lum.py <<'P'
+from agctest import AGC
+with AGC("/opt/agc/Resources/source/Luminary099/Luminary099.bin") as a:
+    a.wait(3); a.press("V", "3", "5", "E")
+    assert a.wait_until(lambda: a.r1 == "+88888" and a.prog == "88", 4), a.r1
+P
+t "Corrected hello_flight.agc is GO"         'agc test 01-hello/test_hello.py 01-hello/hello_flight.agc | grep "^GO"'
+t "Corrected average_flight.agc is GO"       'agc test 02-average/test_average.py 02-average/average_flight.agc | grep "^GO"'
+t "Luminary 99 passes the V35E lamp test"    'agc test lum.py'
+t "Screen is running"                        'python3 -c "import socket; socket.create_connection((\"127.0.0.1\", 5901), 3)"'
+t "DSKY web page answers"                    'python3 -c "import urllib.request as u; assert b\"DSKY\" in u.urlopen(\"http://127.0.0.1:6080/\").read()"'
+if ! pgrep -x yaDSKY2 >/dev/null; then t "DSKY window opens" 'agc run 01-hello/hello.agc'; agc stop >/dev/null; fi
+echo; echo "$pass passed, $fail failed"; [ $fail = 0 ]

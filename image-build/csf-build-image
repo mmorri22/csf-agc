@@ -1,0 +1,37 @@
+#!/bin/bash
+# Instructor only: builds and publishes the student image.
+#   ./csf-build-image                build for this computer
+#   ./csf-build-image docker amd64   build for Intel/AMD (Windows, older Macs)
+#   ./csf-build-image docker arm64   build for Apple processors (M1 and later)
+#   ./csf-build-image push           publish both as one image
+# Works on Windows (WSL) and Mac. Building for the other kind of processor
+# works too, but runs under emulation and can take an hour or more.
+cd "$(dirname "$0")/.." && source ./csf-config.sh
+docker info >/dev/null 2>&1 || { echo "Docker is not running. Start Docker Desktop, then try again."; exit 1; }
+need_zip() { [ -f docker/virtualagc.zip ] || { echo "Copy virtualagc.zip into the docker folder first."; exit 1; }; }
+case "$(uname -m)" in arm64|aarch64) here=arm64 ;; *) here=amd64 ;; esac
+build() {
+	need_zip
+	# --provenance=false keeps each result a plain single-processor image.
+	docker build --platform "linux/$1" --provenance=false -t "$csf_registry:$csf_version-$1" docker || exit 1
+	if [ "$1" = "$here" ]; then
+		docker tag "$csf_registry:$csf_version-$1" "$csf_image:$csf_tag"
+		echo "Done ($1). Next: ../csf-run-docker --check"
+	else
+		echo "Done ($1). Test it on a computer with that processor."
+	fi
+}
+case "$1" in
+"") build "$here" ;;
+docker)
+	case "$2" in amd64|arm64) build "$2" ;; *) echo "Use: ./csf-build-image docker amd64   or   docker arm64"; exit 1 ;; esac ;;
+push)
+	for a in amd64 arm64; do
+		docker image inspect "$csf_registry:$csf_version-$a" >/dev/null 2>&1 || { echo "Build it first: ./csf-build-image docker $a"; exit 1; }
+	done
+	for a in amd64 arm64; do docker push "$csf_registry:$csf_version-$a" || exit 1; done
+	docker buildx imagetools create -t "$csf_registry:$csf_version" -t "$csf_registry:latest" \
+		"$csf_registry:$csf_version-amd64" "$csf_registry:$csf_version-arm64" || exit 1
+	echo "Done. Students can now run ./csf-build-docker" ;;
+*) sed -n '2,8p' "$0" ;;
+esac

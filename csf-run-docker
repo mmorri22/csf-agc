@@ -1,0 +1,26 @@
+#!/bin/bash
+# Starts the AGC container and opens a terminal in it.
+#   ./csf-run-docker          terminal in the container
+#   ./csf-run-docker --check  check that everything works
+#   ./csf-run-docker --stop   stop the container (your files stay in home/)
+cd "$(dirname "$0")" && source ./csf-config.sh
+docker info >/dev/null 2>&1 || { echo "Docker is not running. Start Docker Desktop, then try again."; exit 1; }
+[ "$1" = "--stop" ] && { docker rm -f "$csf_container" >/dev/null 2>&1; echo "Stopped."; exit 0; }
+docker image inspect "$csf_image:$csf_tag" >/dev/null 2>&1 || { echo "Run ./csf-build-docker first."; exit 1; }
+want=$(docker image inspect -f '{{.Id}}' "$csf_image:$csf_tag")
+have=$(docker inspect -f '{{.Image}} {{.State.Running}} {{index .Config.Labels "csf.home"}}' "$csf_container" 2>/dev/null)
+# Start a new container if the image is new, or if this is a different copy of the course folder
+if [ "$have" != "$want true $PWD/home" ]; then
+	docker rm -f "$csf_container" >/dev/null 2>&1
+	mkdir -p home
+	# 127.0.0.1 keeps the DSKY page private to this computer.
+	docker run -d --init --name "$csf_container" --label "csf.home=$PWD/home" -p "127.0.0.1:$csf_port:6080" -e CSF_PORT="$csf_port" \
+		-v "$PWD/home:/home/csf/work" "$csf_image:$csf_tag" sleep infinity >/dev/null || exit 1
+	sleep 3
+fi
+# Put the examples in the student's home folder, unless they are already there
+docker exec -u csf "$csf_container" sh -c '[ -e /home/csf/work/examples ] || cp -r /opt/csf/examples /home/csf/work/examples'
+
+if [ "$1" = "--check" ]; then docker exec -u csf "$csf_container" agc check; exit; fi
+echo "DSKY page: http://localhost:$csf_port"
+docker exec -it -u csf -w /home/csf/work "$csf_container" bash

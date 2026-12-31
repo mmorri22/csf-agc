@@ -1,0 +1,7 @@
+#!/bin/bash
+# Downloads the course image and gives it its short name, csf-agc:latest.
+cd "$(dirname "$0")" && source ./csf-config.sh
+docker info >/dev/null 2>&1 || { echo "Docker is not running. Start Docker Desktop, then try again."; exit 1; }
+docker pull "$csf_registry:$csf_version" || { echo "The download failed. Check your network connection and try again."; exit 1; }
+docker tag "$csf_registry:$csf_version" "$csf_image:$csf_tag"
+echo "Done. Next: ./csf-run-docker --check"

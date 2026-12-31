@@ -1,0 +1,19 @@
+#!/bin/bash
+# Container start-up: match the user to the owner of the shared folder, start
+# the screen the DSKY draws on, then run the requested command.
+work=/home/csf/work
+mkdir -p "$work"
+uid=$(stat -c %u "$work"); gid=$(stat -c %g "$work")
+if [ "$uid" != 0 ] && [ "$uid" != "$(id -u csf)" ]; then
+	groupmod -o -g "$gid" csf; usermod -o -u "$uid" -g "$gid" csf >/dev/null
+	chown -R csf:csf /home/csf/.[a-z]* 2>/dev/null; chown csf:csf /home/csf
+fi
+[ "$uid" = 0 ] && chown csf:csf "$work" 2>/dev/null
+rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
+mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix
+run() { setpriv --reuid=csf --regid=csf --init-groups env HOME=/home/csf USER=csf "$@"; }
+run Xvnc :1 -geometry 1280x800 -depth 24 -SecurityTypes None -localhost -AlwaysShared >/tmp/xvnc.log 2>&1 &
+for i in $(seq 50); do [ -S /tmp/.X11-unix/X1 ] && break; sleep 0.1; done
+run openbox >/tmp/openbox.log 2>&1 &
+run websockify --web=/opt/csf/web 6080 localhost:5901 >/tmp/novnc.log 2>&1 &
+exec setpriv --reuid=csf --regid=csf --init-groups env HOME=/home/csf USER=csf "$@"

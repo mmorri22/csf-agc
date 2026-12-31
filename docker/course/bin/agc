@@ -1,0 +1,54 @@
+#!/bin/bash
+# agc - assemble, run and test Apollo Guidance Computer programs
+bin=/opt/agc/bin
+usage() { cat <<'U'
+agc build prog.agc      assemble (makes prog.agc.bin and the listing prog.agc.lst)
+agc run   prog.agc      assemble, then run it on the DSKY in your browser
+agc run   MAIN.agc lm   the same, with Lunar Module lamps and settings (for Luminary)
+agc sim                 open the full Virtual AGC simulator (Luminary, Comanche, ...)
+agc test  test_x.py     run a test script without a DSKY window
+agc stop                stop everything that is running
+agc check               check that the environment works
+U
+}
+build() {
+	[ -f "$1" ] || { echo "No such file: $1"; return 1; }
+	# A whole program sets its start address itself or, like MAIN.agc, in a $FILE it includes.
+	if ! grep -qE '^[^#]*SETLOC|^\$' "$1"; then
+		echo "$1 is one subroutine, not a whole program: it has no SETLOC, so there is"
+		echo "nothing to start at power-up. Run its test script instead:  agc test test_NAME.py"
+		return 1
+	fi
+	local d b; d=$(dirname "$1"); b=$(basename "$1")
+	( cd "$d" && $bin/yaYUL "$b" > "$b.lst" 2>&1 ); local rc=$?
+	if [ $rc -ne 0 ] || grep -q "Fatal Error" "$1.lst"; then
+		grep "Fatal Error" "$1.lst" | sort -u
+		echo "Not assembled. See $1.lst"; rm -f "$1.bin"; return 1
+	fi
+	grep -E "Warning: " "$1.lst"
+	echo "Assembled $1.bin"
+}
+stop() { pkill -x yaDSKY2; pkill -x yaAGC; pkill -x VirtualAGC; pkill -x yaTelemetry; pkill -x yaACA3; sleep 0.3; }
+page() { echo "DSKY: http://localhost:${CSF_PORT:-6080}   (stop with: agc stop)"; }
+case "$1" in
+build) build "$2" ;;
+run)
+	build "$2" || exit 1
+	core=$(realpath "$2.bin"); cfg=CM.ini; [ "$3" = lm ] && cfg=LM.ini; stop
+	cd /opt/agc/Resources || exit 1
+	nohup $bin/yaAGC --core="$core" --port=19697 --cfg=$cfg --no-resume --nodebug >/tmp/yaAGC.log 2>&1 &
+	sleep 0.5
+	nohup $bin/yaDSKY2 --cfg=$cfg --port=19697 --x=380 --y=20 >/tmp/yaDSKY2.log 2>&1 &
+	sleep 1
+	if pgrep -x yaAGC >/dev/null && pgrep -x yaDSKY2 >/dev/null; then page
+	else echo "The simulator did not start:"; tail -5 /tmp/yaAGC.log /tmp/yaDSKY2.log; exit 1; fi ;;
+sim)
+	stop; cd /opt/agc/Resources && nohup ../bin/VirtualAGC >/tmp/VirtualAGC.log 2>&1 & sleep 2; page ;;
+test)
+	shift
+	[ -f "$1" ] || { echo "No such test script: $1"; exit 1; }
+	PYTHONPATH=/opt/csf/lib exec python3 "$@" ;;
+stop) stop; echo "Stopped." ;;
+check) exec /opt/csf/bin/csf-check ;;
+*) usage ;;
+esac

@@ -1,0 +1,10 @@
+# Student work and build files stay out of the repository
+home/*
+!home/.gitkeep
+docker/virtualagc.zip
+*.agc.bin
+*.agc.lst
+*.agc.symtab
+*.tar.gz
+__pycache__/
+*:Zone.Identifier
