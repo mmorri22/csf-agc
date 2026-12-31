@@ -5,7 +5,24 @@
   <img src="images/ApolloPatchA.png?raw=true" alt="Apollo Path" height="200" />
 </p>
 
-Author: [Matthew Morrison](https://engineering.nd.edu/faculty/matthew-morrison/), Associate Teaching Professor, [Computer Science and Engineering](https://cse.nd.edu),  University of Notre Dame - [LinkedIn](https://www.linkedin.com/in/gregariousmatt/)
+---
+
+## Author
+
+[Matthew Morrison](https://engineering.nd.edu/faculty/matthew-morrison/), Associate Teaching Professor, [Computer Science and Engineering](https://cse.nd.edu),  University of Notre Dame - [LinkedIn](https://www.linkedin.com/in/gregariousmatt/)
+
+---
+
+## Credits
+
+The simulator, DSKY and flight software transcriptions are the work of Ronald Burkey and the
+[Virtual AGC Project](https://github.com/virtualagc/virtualagc), whose software is under the GNU General Public License.
+This image is built from commit `3d82d6b`, with the changes in [docker/csf-hooks.py](docker/csf-hooks.py) and a different install folder.
+Tic-Tac-Toe is by Lena Ku and Neil Fraser and is in the public domain.
+
+---
+
+## Overview
 
 This repository puts the Apollo Guidance Computer (AGC) in a Docker container on your own computer:
 
@@ -272,10 +289,3 @@ The complete steps are in [image-build/BUILDING.md](image-build/BUILDING.md). In
     ./csf-build-image docker arm64
     ../csf-run-docker --check           # must say 13 passed, 0 failed
     ./csf-build-image push              # after docker login ghcr.io
-
-## Credits
-
-The simulator, DSKY and flight software transcriptions are the work of Ronald Burkey and the
-[Virtual AGC Project](https://github.com/virtualagc/virtualagc), whose software is under the GNU General Public License.
-This image is built from commit `3d82d6b`, with the changes in [docker/csf-hooks.py](docker/csf-hooks.py) and a different install folder.
-Tic-Tac-Toe is by Lena Ku and Neil Fraser and is in the public domain.
