@@ -2,6 +2,7 @@
 
 <p align="center">
   <img src="images/nd_csf.png?raw=true" alt="Notre Dame Computing in Spaceflight" height="200" />
+  <img src="images/ApolloPatchA.png?raw=true" alt="Apollo Path" height="200" />
 </p>
 
 Author: [Matthew Morrison](https://engineering.nd.edu/faculty/matthew-morrison/), Associate Teaching Professor, [Computer Science and Engineering](https://cse.nd.edu),  University of Notre Dame - [LinkedIn](https://www.linkedin.com/in/gregariousmatt/)
